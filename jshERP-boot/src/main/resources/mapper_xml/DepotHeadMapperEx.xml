@@ -87,6 +87,13 @@
         from jsh_material m
         left join jsh_unit u on u.id=m.unit_id and ifnull(u.delete_flag,'0') != '1'
         where ifnull(m.delete_flag,'0') != '1' and ifnull(m.enabled,1)=1
+        <if test="materialParam != null and materialParam != ''">
+            <bind name="materialKey" value="'%'+materialParam+'%'"/>
+            and (exists (select 1 from jsh_material_extend me
+                where me.material_id=m.id and ifnull(me.delete_flag,'0')!='1' and me.bar_code like #{materialKey})
+                or m.name like #{materialKey} or m.mnemonic like #{materialKey}
+                or m.standard like #{materialKey} or m.model like #{materialKey})
+        </if>
         group by m.id, m.name, m.unit, u.basic_unit
         order by m.id
     </select>

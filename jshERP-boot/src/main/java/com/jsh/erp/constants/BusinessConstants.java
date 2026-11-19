@@ -229,6 +229,7 @@ public class BusinessConstants {
      * redis相关
      * */
     //session的生命周期,秒
+    // 与前端 token 本地保存期限保持一致，避免前端仍持有 token 而后端 Redis 会话已过期。
     public static final Long MAX_SESSION_IN_SECONDS=60*60*24*3L;
 
     /**

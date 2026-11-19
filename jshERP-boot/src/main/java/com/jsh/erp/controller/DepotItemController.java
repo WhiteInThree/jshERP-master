@@ -1125,11 +1125,23 @@ public class DepotItemController {
             } else {
                 List<Map<String, String>> detailList = new ArrayList<>();
                 for (int i = 2; i < src.getRows(); i++) {
-                    String depotName = "", barCode = "", num = "", unitPrice = "", taxRate = "", remark = "";
+                    String depotName = "", barCode = "", name = "", num = "", unitPrice = "", taxRate = "", remark = "";
                     if("QGD".equals(prefixNo)) {
                         barCode = ExcelUtils.getContent(src, i, 0);
+                        name = ExcelUtils.getContent(src, i, 1).trim();
                         num = ExcelUtils.getContent(src, i, 2);
                         remark = ExcelUtils.getContent(src, i, 3);
+                        barCode = barCode.trim();
+                        if (num.trim().isEmpty()) continue;
+                        boolean validQuantity;
+                        try {
+                            validQuantity = new BigDecimal(num.trim()).compareTo(BigDecimal.ZERO) >= 0;
+                        } catch (NumberFormatException e) {
+                            throw new BusinessRunTimeException(500, "第" + (i + 1) + "行：数量格式不正确");
+                        }
+                        if (!validQuantity || new BigDecimal(num.trim()).compareTo(BigDecimal.ZERO) == 0) continue;
+                        if (barCode.isEmpty() && name.isEmpty()) continue;
+                        num = num.trim();
                     }
                     if("CGDD".equals(prefixNo) || "XSDD".equals(prefixNo)) {
                         barCode = ExcelUtils.getContent(src, i, 0);
@@ -1156,6 +1168,8 @@ public class DepotItemController {
                     Map<String, String> materialMap = new HashMap<>();
                     materialMap.put("depotName", depotName);
                     materialMap.put("barCode", barCode);
+                    materialMap.put("name", name);
+                    materialMap.put("excelRow", String.valueOf(i + 1));
                     materialMap.put("num", num);
                     materialMap.put("unitPrice", unitPrice);
                     materialMap.put("taxRate", taxRate);

@@ -1417,11 +1417,16 @@ public class DepotItemService {
     public JSONObject parseMapByExcelData(List<String> barCodeList, List<Map<String, String>> detailList, String prefixNo) throws Exception {
         JSONObject map = new JSONObject();
         JSONArray arr = new JSONArray();
-        List<MaterialVo4Unit> list = depotItemMapperEx.getBillItemByParam(barCodeList);
+        boolean matchByName = "QGD".equals(prefixNo);
+        List<MaterialVo4Unit> list = depotItemMapperEx.getBillItemByParam(matchByName ? new ArrayList<>() : barCodeList);
         Map<String, MaterialVo4Unit> materialMap = new HashMap<>();
+        Map<String, List<MaterialVo4Unit>> nameMap = new HashMap<>();
         Map<String, Long> depotMap = new HashMap<>();
         for (MaterialVo4Unit material: list) {
             materialMap.put(material.getmBarCode(), material);
+            if (matchByName && StringUtil.isNotEmpty(material.getmBarCode()) && material.getName() != null) {
+                nameMap.computeIfAbsent(material.getName().trim(), key -> new ArrayList<>()).add(material);
+            }
         }
         JSONArray depotArr = depotService.findDepotByCurrentUser();
         for (Object depotObj: depotArr) {
@@ -1433,6 +1438,18 @@ public class DepotItemService {
         for (Map<String, String> detailMap: detailList) {
             JSONObject item = new JSONObject();
             String barCode = detailMap.get("barCode");
+            if (matchByName && StringUtil.isEmpty(barCode)) {
+                String name = detailMap.get("name");
+                List<MaterialVo4Unit> matches = nameMap.get(name);
+                String rowLabel = "第" + detailMap.get("excelRow") + "行：";
+                if (matches == null || matches.isEmpty()) {
+                    throw new BusinessRunTimeException(500, rowLabel + "未找到物品【" + name + "】，请检查名称或填写条码");
+                }
+                if (matches.size() != 1) {
+                    throw new BusinessRunTimeException(500, rowLabel + "物品【" + name + "】对应多个条码，请填写条码以明确物品和单位");
+                }
+                barCode = matches.get(0).getmBarCode();
+            }
             if(StringUtil.isNotEmpty(barCode)) {
                 MaterialVo4Unit m = materialMap.get(barCode);
                 if(m!=null) {

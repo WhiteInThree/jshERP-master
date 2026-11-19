@@ -33,7 +33,8 @@ public interface DepotHeadMapperEx {
             @Param("rows") Integer rows);
 
     List<ReceiveMaterialCountVo> findReceiveMaterialCount(@Param("year") Integer year,
-                                                           @Param("monthList") List<Integer> monthList);
+                                                           @Param("monthList") List<Integer> monthList,
+                                                           @Param("materialParam") String materialParam);
 
     OfficeDashboardVo getOfficeDashboardSummary(
             @Param("beginTime") String beginTime,

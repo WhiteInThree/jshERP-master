@@ -340,14 +340,15 @@ public class DepotHeadController extends BaseController {
     @GetMapping(value = "/findReceiveMaterialCount")
     @ApiOperation(value = "年度领用数量汇总")
     public BaseResponseInfo findReceiveMaterialCount(
-            @RequestParam(value = "year", required = false) Integer year) {
+            @RequestParam(value = "year", required = false) Integer year,
+            @RequestParam(value = "materialParam", required = false) String materialParam) {
         BaseResponseInfo res = new BaseResponseInfo();
         try {
             if (year == null) {
                 year = java.time.LocalDate.now().getYear();
             }
             res.code = 200;
-            res.data = depotHeadService.findReceiveMaterialCount(year);
+            res.data = depotHeadService.findReceiveMaterialCount(year, StringUtil.toNull(materialParam));
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
             res.code = 500;

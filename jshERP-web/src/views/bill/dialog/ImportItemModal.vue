@@ -18,6 +18,7 @@
       <a-form :form="form">
         <a-form-item :labelCol="labelCol" :wrapperCol="wrapperCol" label="模板">
           <span><a :href="tmpUrl" target="_blank"><b>明细Excel模板[下载]</b></a></span>
+          <!-- <div v-if="prefixNo === 'QGD'">数量为空或为 0 的行会跳过；条码可留空，留空时按名称精确匹配。同名或多单位物品请填写条码。</div> -->
         </a-form-item>
         <a-form-item :labelCol="labelCol" :wrapperCol="wrapperCol" label="文件">
           <a-upload name="file" :showUploadList="false" :multiple="false" :headers="tokenHeader"

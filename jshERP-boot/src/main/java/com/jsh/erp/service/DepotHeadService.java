@@ -1114,11 +1114,11 @@ public class DepotHeadService {
         return list;
     }
 
-    public List<ReceiveMaterialCountVo> findReceiveMaterialCount(Integer year) throws Exception {
+    public List<ReceiveMaterialCountVo> findReceiveMaterialCount(Integer year, String materialParam) throws Exception {
         List<ReceiveMaterialCountVo> list = null;
         try {
             list = depotHeadMapperEx.findReceiveMaterialCount(year,
-                    java.util.Arrays.asList(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12));
+                    java.util.Arrays.asList(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12), materialParam);
         } catch (Exception e) {
             JshException.readFail(logger, e);
         }

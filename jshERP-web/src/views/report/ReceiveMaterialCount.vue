@@ -10,7 +10,8 @@
               </a-select>
             </a-col>
             <a-col>
-              <a-input v-model="materialName" allow-clear style="width: 220px" placeholder="搜索物品名称" @pressEnter="loadData" />
+              <a-input v-model="materialParam" allow-clear style="width: 250px"
+                placeholder="请输入条码、名称、助记码、规格、型号等信息" @pressEnter="loadData" />
             </a-col>
             <a-col>
               <a-space>
@@ -44,7 +45,7 @@ export default {
     const currentYear = new Date().getFullYear()
     return {
       year: currentYear,
-      materialName: '',
+      materialParam: '',
       yearOptions: Array.from({ length: currentYear - 2026 + 2 }, (_, index) => currentYear + 1 - index),
       loading: false,
       dataSource: [],
@@ -65,9 +66,7 @@ export default {
   },
   computed: {
     filteredData () {
-      const keyword = (this.materialName || '').trim().toLowerCase()
-      if (!keyword) return this.dataSource
-      return this.dataSource.filter(item => (item.mName || '').toLowerCase().indexOf(keyword) !== -1)
+      return this.dataSource
     },
     displayData () {
       const rows = this.filteredData
@@ -86,14 +85,14 @@ export default {
   methods: {
     loadData () {
       this.loading = true
-      getReceiveMaterialCount({ year: this.year }).then(res => {
+      getReceiveMaterialCount({ year: this.year, materialParam: this.materialParam }).then(res => {
         if (res.code === 200) this.dataSource = res.data || []
         else this.$message.error(res.data || '领用数量汇总加载失败')
       }).finally(() => { this.loading = false })
     },
     resetQuery () {
       this.year = new Date().getFullYear()
-      this.materialName = ''
+      this.materialParam = ''
       this.loadData()
     },
     exportReport () {
