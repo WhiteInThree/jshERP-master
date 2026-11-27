@@ -384,6 +384,16 @@ public class DepotItemService {
     public void saveDetials(String rows, Long headerId, String actionType, DepotHead preDepotHead, HttpServletRequest request) throws Exception{
         //查询单据主表信息
         DepotHead depotHead =depotHeadMapper.selectByPrimaryKey(headerId);
+        // 领用出库的单据价格已按申请明细准备，不能再被库存成本价覆盖。
+        boolean purchaseApplyIssue = false;
+        if (BusinessConstants.DEPOTHEAD_TYPE_OUT.equals(depotHead.getType())
+                && BusinessConstants.SUB_TYPE_OTHER.equals(depotHead.getSubType())
+                && StringUtil.isNotEmpty(depotHead.getLinkNumber())) {
+            DepotHead linkHead = depotHeadService.getDepotHead(depotHead.getLinkNumber());
+            purchaseApplyIssue = linkHead != null && linkHead.getId() != null
+                    && BusinessConstants.DEPOTHEAD_TYPE_OTHER.equals(linkHead.getType())
+                    && BusinessConstants.SUB_TYPE_PURCHASE_APPLY.equals(linkHead.getSubType());
+        }
         //删除序列号和回收序列号
         deleteOrCancelSerialNumber(actionType, depotHead, headerId);
         //删除单据的明细
@@ -587,8 +597,8 @@ public class DepotItemService {
                         unitPrice = materialExtend.getPurchaseDecimal();
                     }
                     depotItem.setPurchaseUnitPrice(unitPrice);
-                    // 其它出库（含领用出库）以采购入库成本作为单据单价，避免前端仍使用物品档案采购价
-                    if (BusinessConstants.SUB_TYPE_OTHER.equals(depotHead.getSubType())) {
+                    // 普通其它出库沿用成本定价；领用出库保留申请单价，成本另存 purchaseUnitPrice。
+                    if (BusinessConstants.SUB_TYPE_OTHER.equals(depotHead.getSubType()) && !purchaseApplyIssue) {
                         depotItem.setUnitPrice(unitPrice);
                         if (depotItem.getOperNumber() != null) {
                             depotItem.setAllPrice(depotItem.getOperNumber().multiply(unitPrice)
@@ -598,7 +608,7 @@ public class DepotItemService {
                     if(StringUtil.isNotEmpty(depotItem.getBatchNumber())) {
                         BigDecimal batchUnitPrice = getDepotItemByBatchNumber(depotItem.getMaterialExtendId(), depotItem.getBatchNumber()).getUnitPrice();
                         depotItem.setPurchaseUnitPrice(batchUnitPrice);
-                        if (BusinessConstants.SUB_TYPE_OTHER.equals(depotHead.getSubType())) {
+                        if (BusinessConstants.SUB_TYPE_OTHER.equals(depotHead.getSubType()) && !purchaseApplyIssue) {
                             depotItem.setUnitPrice(batchUnitPrice);
                         }
                     }
