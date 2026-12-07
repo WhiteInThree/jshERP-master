@@ -180,6 +180,14 @@ public class DepotHeadController extends BaseController {
         }
     }
 
+    @PostMapping(value = "/previewPurchaseApplyBudget")
+    public BaseResponseInfo previewPurchaseApplyBudget(@RequestBody JSONObject body) throws Exception {
+        BaseResponseInfo response = new BaseResponseInfo();
+        response.data = depotHeadService.previewPurchaseApplyBudget(body);
+        response.code = 200;
+        return response;
+    }
+
     /**
      * 入库出库明细接口
      * @param currentPage

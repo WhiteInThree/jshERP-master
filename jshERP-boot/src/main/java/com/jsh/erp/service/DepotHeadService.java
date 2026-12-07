@@ -1481,16 +1481,8 @@ public class DepotHeadService {
                     || applyItem.getOperNumber().compareTo(row.getBigDecimal("operNumber")) != 0) {
                 throwConfirmIssueDetailException();
             }
-            BigDecimal unitPrice = applyItem.getUnitPrice();
-            if (unitPrice == null) {
-                unitPrice = depotItemMapperEx.getPurchaseUnitPriceByYear(materialExtend.getId(), issueHead.getOperTime());
-                if (unitPrice == null) {
-                    unitPrice = materialExtend.getPurchaseDecimal() == null
-                            ? BigDecimal.ZERO : materialExtend.getPurchaseDecimal();
-                }
-            }
-            BigDecimal allPrice = row.getBigDecimal("operNumber").multiply(unitPrice)
-                    .setScale(2, RoundingMode.HALF_UP);
+            BigDecimal unitPrice = resolveIssueUnitPrice(applyItem.getUnitPrice(), materialExtend, issueHead.getOperTime());
+            BigDecimal allPrice = issueLineAmount(row.getBigDecimal("operNumber"), unitPrice);
             row.put("unitPrice", unitPrice);
             row.put("allPrice", allPrice);
             totalPrice = totalPrice.add(allPrice);
@@ -1500,6 +1492,108 @@ public class DepotHeadService {
         }
         issueHead.setTotalPrice(totalPrice);
         return issueRows.toJSONString();
+    }
+
+    public List<JSONObject> previewPurchaseApplyBudget(JSONObject body) throws Exception {
+        User operator = userService.getCurrentUser();
+        if (!userService.isAdminOrOfficeUser(operator)) {
+            throw new BusinessRunTimeException(ExceptionConstants.DEPOT_HEAD_CONFIRM_ISSUE_FAILED_CODE,
+                    "仅管理员或办公室账号可审核领用申请");
+        }
+        Map<Integer, Map<Long, BigDecimal>> totals = new LinkedHashMap<>();
+        if (StringUtil.isNotEmpty(body.getString("ids"))) {
+            for (Long id : new LinkedHashSet<>(StringUtil.strToLongList(body.getString("ids")))) {
+                DepotHead apply = getDepotHead(id);
+                if (apply == null || !Objects.equals(operator.getTenantId(), apply.getTenantId())
+                        || !BusinessConstants.DEPOTHEAD_TYPE_OTHER.equals(apply.getType())
+                        || !BusinessConstants.SUB_TYPE_PURCHASE_APPLY.equals(apply.getSubType())
+                        || !BusinessConstants.BILLS_STATUS_UN_AUDIT.equals(apply.getStatus())
+                        || BusinessConstants.DELETE_FLAG_DELETED.equals(apply.getDeleteFlag())) {
+                    throw new BusinessRunTimeException(ExceptionConstants.DEPOT_HEAD_UN_AUDIT_TO_AUDIT_FAILED_CODE,
+                            ExceptionConstants.DEPOT_HEAD_UN_AUDIT_TO_AUDIT_FAILED_MSG);
+                }
+                if (hasIssuedPurchaseApply(apply)) {
+                    continue;
+                }
+                BigDecimal total = BigDecimal.ZERO;
+                for (DepotItem item : depotItemService.getListByHeaderId(id)) {
+                    BigDecimal price = item.getUnitPrice();
+                    if (price == null) {
+                        MaterialExtend material = materialExtendService.getMaterialExtend(item.getMaterialExtendId());
+                        if (material == null) {
+                            throwConfirmIssueDetailException();
+                        }
+                        price = resolveIssueUnitPrice(null, material, apply.getOperTime());
+                    }
+                    total = total.add(issueLineAmount(item.getOperNumber(), price));
+                }
+                addPendingBudget(totals, apply, total);
+            }
+        } else {
+            DepotHead apply = JSONObject.parseObject(body.getString("info"), DepotHead.class);
+            JSONArray rows = JSONArray.parseArray(body.getString("rows"));
+            if (apply == null || rows == null || rows.isEmpty()) {
+                throwConfirmIssueDetailException();
+            }
+            BigDecimal total = BigDecimal.ZERO;
+            for (int i = 0; i < rows.size(); i++) {
+                JSONObject row = rows.getJSONObject(i);
+                BigDecimal price = row.getBigDecimal("unitPrice");
+                BigDecimal quantity = row.getBigDecimal("operNumber");
+                if (price == null || quantity == null) {
+                    throwConfirmIssueDetailException();
+                }
+                total = total.add(issueLineAmount(quantity, price));
+            }
+            addPendingBudget(totals, apply, total);
+        }
+
+        List<JSONObject> warnings = new ArrayList<>();
+        for (Map.Entry<Integer, Map<Long, BigDecimal>> byYear : totals.entrySet()) {
+            for (Map.Entry<Long, BigDecimal> byDepartment : byYear.getValue().entrySet()) {
+                BudgetSettingVo budget = budgetSettingMapper.findByOrganization(
+                        byYear.getKey(), byDepartment.getKey(), operator.getTenantId());
+                if (budget == null) {
+                    throw new BusinessRunTimeException(ExceptionConstants.DEPOT_HEAD_CONFIRM_ISSUE_FAILED_CODE,
+                            "无法取得申请部门的预算信息，请检查申请部门");
+                }
+                if (byDepartment.getValue().compareTo(budget.getAvailableAmount()) > 0) {
+                    JSONObject warning = new JSONObject();
+                    warning.put("year", byYear.getKey());
+                    warning.put("organizationName", budget.getOrganizationName());
+                    warning.put("issueAmount", byDepartment.getValue());
+                    warning.put("availableAmount", budget.getAvailableAmount());
+                    warnings.add(warning);
+                }
+            }
+        }
+        return warnings;
+    }
+
+    private void addPendingBudget(Map<Integer, Map<Long, BigDecimal>> totals, DepotHead apply, BigDecimal total) {
+        if (apply.getOrganId() == null || apply.getOperTime() == null) {
+            throw new BusinessRunTimeException(ExceptionConstants.DEPOT_HEAD_CONFIRM_ISSUE_FAILED_CODE,
+                    "请填写申请部门和单据日期后再审核");
+        }
+        Calendar date = Calendar.getInstance(TimeZone.getTimeZone("Asia/Shanghai"));
+        date.setTime(apply.getOperTime());
+        totals.computeIfAbsent(date.get(Calendar.YEAR), year -> new LinkedHashMap<>())
+                .merge(apply.getOrganId(), total, BigDecimal::add);
+    }
+
+    private BigDecimal resolveIssueUnitPrice(BigDecimal price, MaterialExtend material, Date operTime) {
+        if (price != null) {
+            return price;
+        }
+        BigDecimal purchasePrice = depotItemMapperEx.getPurchaseUnitPriceByYear(material.getId(), operTime);
+        if (purchasePrice != null) {
+            return purchasePrice;
+        }
+        return material.getPurchaseDecimal() == null ? BigDecimal.ZERO : material.getPurchaseDecimal();
+    }
+
+    private BigDecimal issueLineAmount(BigDecimal quantity, BigDecimal price) {
+        return quantity.multiply(price).setScale(2, RoundingMode.HALF_UP);
     }
 
     private void throwConfirmIssueDetailException() {

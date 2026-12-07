@@ -118,6 +118,7 @@
   import JUpload from '@/components/jeecg/JUpload'
   import JDate from '@/components/jeecg/JDate'
   import { getDepartmentListByUser } from '@/api/api'
+  import { previewPurchaseApplyBudget, budgetWarningOptions } from '../purchaseApplyBudget'
   import Vue from 'vue'
   export default {
     name: "PurchaseApplyModal",
@@ -234,8 +235,34 @@
       }
     },
     methods: {
+      async request(formData) {
+        if (this.confirmLoading) return
+        const save = () => JEditableTableMixin.methods.request.call(this, formData)
+        if (this.billStatus !== '1') return save()
+
+        const model = this.model
+        this.confirmLoading = true
+        let approved = false
+        try {
+          const warnings = await previewPurchaseApplyBudget(formData)
+          if (!this.visible || this.model !== model) return
+          approved = !warnings.length || await new Promise(resolve => {
+            this.$confirm({
+              ...budgetWarningOptions(this.$createElement, warnings),
+              onOk: () => { resolve(true) },
+              onCancel: () => { resolve(false) }
+            })
+          })
+        } catch (e) {
+          this.$message.warning(e.message || '无法获取预算信息，请重试')
+        } finally {
+          if (this.model === model) this.confirmLoading = false
+        }
+        if (approved && this.visible && this.model === model) return save()
+      },
       //调用完edit()方法之后会自动调用此方法
       editAfter() {
+        this.confirmLoading = false
         this.billStatus = '0'
         this.currentSelectDepotId = ''
         this.rowCanEdit = true

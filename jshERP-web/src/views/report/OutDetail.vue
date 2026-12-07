@@ -28,10 +28,10 @@
                   <a-button type="primary" @click="searchQuery">查询</a-button>
                   <a-button style="margin-left: 8px" v-print="'#reportPrint'" icon="printer">打印</a-button>
                   <a-button style="margin-left: 8px" @click="exportExcel" icon="download">导出</a-button>
-                  <a @click="handleToggleSearch" style="margin-left: 8px">
+                  <!-- <a @click="handleToggleSearch" style="margin-left: 8px">
                     {{ toggleSearchStatus ? '收起' : '展开' }}
                     <a-icon :type="toggleSearchStatus ? 'up' : 'down'"/>
-                  </a>
+                  </a> -->
                 </span>
               </a-col>
               <a-col :md="6" :sm="24">
