@@ -14,12 +14,14 @@ export const ReportExportMixin = {
           rows = []
           const params = { ...this.getQueryParams(), currentPage: 1, pageSize: 500 }
           let total = 0
+          let firstPage
           do {
             const res = await getAction(this.url.list, params)
             if (res.code !== 200 || !res.data || !Array.isArray(res.data.rows)) {
               throw new Error(typeof res.data === 'string' ? res.data : '导出数据加载失败')
             }
             const batch = res.data.rows
+            if (params.currentPage === 1) firstPage = res.data
             total = Number(res.data.total || 0)
             if (!batch.length) {
               if (rows.length < total) throw new Error('导出数据不完整，请重新查询后重试')
@@ -29,15 +31,14 @@ export const ReportExportMixin = {
             params.currentPage++
           } while (rows.length < total)
 
-          // 在独立上下文中计算总计，避免更改页面数据和分页总数。
-          const context = {
-            dataSource: rows,
-            ipagination: { pageSize: 11, total: rows.length }
-          }
-          if (this.normalizeGroupValues) {
-            rows.forEach(row => this.normalizeGroupValues(row))
-            this.appendGroupedTotalRow.call(context)
+          if (this.prepareAllExportRows) {
+            rows = this.prepareAllExportRows(rows, firstPage)
           } else {
+            // 在独立上下文中计算总计，避免更改页面数据和分页总数。
+            const context = {
+              dataSource: rows,
+              ipagination: { pageSize: 11, total: rows.length }
+            }
             this.tableAddTotalRow.call(context, this.columns, rows)
           }
         }

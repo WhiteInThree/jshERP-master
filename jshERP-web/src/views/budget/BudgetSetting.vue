@@ -101,9 +101,21 @@ export default {
       dataSource: [],
       columns: [
         { title: '部门', dataIndex: 'organizationName', width: 220 },
-        { title: '年度预算（元）', dataIndex: 'budgetAmount', width: 220, scopedSlots: { customRender: 'budgetAmount' } },
-        { title: '已用预算（元）', dataIndex: 'usedAmount', width: 180, scopedSlots: { customRender: 'money' } },
-        { title: '可用预算（元）', dataIndex: 'availableAmount', width: 180, scopedSlots: { customRender: 'money' } }
+        {
+          title: '年度预算（元）', dataIndex: 'budgetAmount', width: 220,
+          sorter: (a, b) => (a.budgetAmount || 0) - (b.budgetAmount || 0),
+          scopedSlots: { customRender: 'budgetAmount' }
+        },
+        {
+          title: '已用预算（元）', dataIndex: 'usedAmount', width: 180,
+          sorter: (a, b) => a.usedAmount - b.usedAmount,
+          scopedSlots: { customRender: 'money' }
+        },
+        {
+          title: '可用预算（元）', dataIndex: 'availableAmount', width: 180,
+          sorter: (a, b) => a.availableAmount - b.availableAmount,
+          scopedSlots: { customRender: 'money' }
+        }
       ],
       currentYear,
       yearOptions: Array.from({ length: currentYear - 2026 + 2 }, (_, index) => currentYear + 1 - index)

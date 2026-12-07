@@ -191,7 +191,7 @@
         },
         ipagination:{
           pageSize: 11,
-          pageSizeOptions: ['11', '21', '31', '101', '201']
+          pageSizeOptions: ['11', '21', '31', '51', '101', '201']
         },
         organList: [],
         depotList: [],
@@ -329,19 +329,28 @@
       },
       appendGroupedTotalRow() {
         if (!this.dataSource.length || this.ipagination.pageSize % 10 !== 1) return
+        this.dataSource.push(this.buildGroupedTotalRow(this.dataSource))
+        this.ipagination.total += Math.ceil(this.ipagination.total / (this.ipagination.pageSize - 1))
+      },
+      buildGroupedTotalRow(rows) {
         const totalRow = { rowIndex: '合计', mName: '' }
         ;['branch', 'office', 'summary'].forEach(prefix => {
           const numberKey = `${prefix}NumSum`
           const amountKey = `${prefix}PriceSum`
           const priceKey = `${prefix}UnitPrice`
-          const quantity = this.dataSource.reduce((sum, row) => sum + Number(row[numberKey] || 0), 0)
-          const amount = this.dataSource.reduce((sum, row) => sum + Number(row[amountKey] || 0), 0)
+          const quantity = rows.reduce((sum, row) => sum + Number(row[numberKey] || 0), 0)
+          const amount = rows.reduce((sum, row) => sum + Number(row[amountKey] || 0), 0)
           totalRow[numberKey] = quantity
           totalRow[amountKey] = amount
           totalRow[priceKey] = ''
         })
-        this.dataSource.push(totalRow)
-        this.ipagination.total += Math.ceil(this.ipagination.total / (this.ipagination.pageSize - 1))
+        return totalRow
+      },
+      prepareAllExportRows(rows) {
+        if (!rows.length) return rows
+        rows.forEach(row => this.normalizeGroupValues(row))
+        rows.push(this.buildGroupedTotalRow(rows))
+        return rows
       },
       initOrgan() {
         let that = this;

@@ -74,7 +74,7 @@
           <a-button v-if="btnEnableList.indexOf(1)>-1" @click="myHandleAdd" type="primary" icon="plus">新增</a-button>
           <a-button v-if="btnEnableList.indexOf(1)>-1" icon="delete" @click="batchDel">删除</a-button>
           <a-button v-if="btnEnableList.indexOf(1)>-1" icon="edit" @click="handleQuickEdit">备注</a-button>
-          <a-button v-if="canAuditApply && checkFlag && btnEnableList.indexOf(2)>-1" icon="check" @click="batchSetStatus(1)">审核</a-button>
+          <a-button v-if="canAuditApply && checkFlag && btnEnableList.indexOf(2)>-1" icon="check" :loading="auditPending" @click="auditSelected">审核</a-button>
           <a-button v-if="canAuditApply && checkFlag && btnEnableList.indexOf(7)>-1" icon="stop" @click="batchSetStatus(0)">反审核</a-button>
           <a-button v-if="isShowExcel && btnEnableList.indexOf(3)>-1" icon="download" @click="handleExport">导出</a-button>
           <a-popover trigger="click" placement="right">
@@ -170,8 +170,9 @@
   import { BillListMixin } from './mixins/BillListMixin'
   import JEllipsis from '@/components/jeecg/JEllipsis'
   import JDate from '@/components/jeecg/JDate'
-  import { getAction } from '@/api/manage'
+  import { getAction, postAction } from '@/api/manage'
   import { getBudgetSettingList } from '@/api/api'
+  import { previewPurchaseApplyBudget, budgetWarningOptions } from './purchaseApplyBudget'
   import Vue from 'vue'
   export default {
     name: "PurchaseApplyList",
@@ -189,6 +190,7 @@
         roleCode: '',
         budgetMap: {},
         budgetRequestId: 0,
+        auditPending: false,
         // 查询条件
         queryParam: {
           number: "",
@@ -262,6 +264,44 @@
       }
     },
     methods: {
+      async auditSelected() {
+        if (this.auditPending) return
+        if (!this.selectedRowKeys.length) {
+          this.$message.warning('请选择要审核的领用申请')
+          return
+        }
+        const ids = this.selectedRowKeys.join(',')
+        this.auditPending = true
+        try {
+          const warnings = await previewPurchaseApplyBudget({ ids })
+          const options = warnings.length
+            ? budgetWarningOptions(this.$createElement, warnings)
+            : { title: '确认操作', content: '是否审核选中的领用申请？' }
+          this.$confirm({
+            ...options,
+            onOk: async () => {
+              this.loading = true
+              try {
+                const res = await postAction(this.url.batchSetStatusUrl, { status: 1, ids })
+                if (res.code === 200) {
+                  this.loadData()
+                } else {
+                  this.$message.warning((res.data && res.data.message) || '审核失败')
+                }
+              } catch (e) {
+                this.$message.error('审核请求失败，请刷新列表确认单据状态')
+              } finally {
+                this.loading = false
+                this.auditPending = false
+              }
+            },
+            onCancel: () => { this.auditPending = false }
+          })
+        } catch (e) {
+          this.auditPending = false
+          this.$message.warning(e.message || '无法获取预算信息，请重试')
+        }
+      },
       ensureIssueDepartmentColumn() {
         const columnsStr = Vue.ls.get(this.prefixNo)
         if (columnsStr && columnsStr.indexOf(',') > -1) {
